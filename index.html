@@ -12,7 +12,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
-  <!-- Import Map: conecta tus imports de React, Lucide y Firebase directamente en el navegador -->
+  <!-- Babel Standalone para compilar JSX en el navegador -->
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+
+  <!-- Import Map: conecta React, Lucide y Firebase -->
   <script type="importmap">
     {
       "imports": {
@@ -26,13 +29,8 @@
     }
   </script>
 
-  <!-- Babel Standalone para ejecutar JSX directamente en Vercel sin build -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-
-  <!-- Configuración de Firebase para producción en Vercel -->
+  <!-- Configuración de Firebase (opcional para sincronización en la nube) -->
   <script>
-    // Reemplaza estos valores con los de tu proyecto en Firebase Console
-    // Si los dejas comentados, la app funcionará en modo local (LocalStorage / Caché)
     window.__app_id = "beanca-produccion";
     /*
     window.__firebase_config = {
@@ -56,9 +54,55 @@
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;color:#14532d;font-weight:bold;">
+      Cargando sistema Beanca.ca...
+    </div>
+  </div>
 
-  <!-- Carga tu aplicación completa -->
-  <script type="text/babel" data-type="module" src="./app.jsx"></script>
+  <!-- Arranque garantizado: carga React primero, compila app.jsx y monta la app -->
+  <script type="module">
+    import React from "react";
+    import { createRoot } from "react-dom/client";
+
+    // Exponer React globalmente antes de compilar y ejecutar JSX
+    window.React = React;
+
+    async function bootApp() {
+      try {
+        const response = await fetch("./app.jsx");
+        if (!response.ok) {
+          throw new Error(`No se pudo cargar app.jsx (HTTP ${response.status})`);
+        }
+        const sourceCode = await response.text();
+
+        // Compila únicamente el JSX manteniendo los imports intactos
+        const compiled = window.Babel.transform(sourceCode, {
+          filename: "app.jsx",
+          presets: [["react", { runtime: "classic" }]]
+        }).code;
+
+        // Ejecuta el módulo compilado y monta el componente App
+        const blob = new Blob([compiled], { type: "text/javascript" });
+        const moduleUrl = URL.createObjectURL(blob);
+        const mod = await import(moduleUrl);
+        URL.revokeObjectURL(moduleUrl);
+
+        const App = mod.default;
+        const root = createRoot(document.getElementById("root"));
+        root.render(React.createElement(App));
+      } catch (err) {
+        console.error("Error iniciando Beanca.ca:", err);
+        document.getElementById("root").innerHTML = `
+          <div style="padding:24px;font-family:sans-serif;max-width:600px;margin:40px auto;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;color:#991b1b;">
+            <h2 style="margin-top:0;">Error al iniciar la aplicación</h2>
+            <pre style="white-space:pre-wrap;font-size:13px;">${err.message}</pre>
+          </div>
+        `;
+      }
+    }
+
+    bootApp();
+  </script>
 </body>
 </html>
