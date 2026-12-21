@@ -1,7 +1,2 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-return (
-    <AppErrorBoundary>
-      <MainApp />
-    </AppErrorBoundary>
-  );
-}
+import { createRoot } from 'react-dom/client';
+createRoot(document.getElementById('root')).render(<App />);
